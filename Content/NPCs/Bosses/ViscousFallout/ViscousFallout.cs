@@ -499,8 +499,8 @@ namespace ScourgeMod.Content.NPCs.Bosses.ViscousFallout
         {
             if (GlobalTimer == 0)
                 //rrzz 临时写死
-                // (33648, 3792)`
-                //(51280, 7296 mac
+                // (33648, 3792)` mac rrzz
+                //(51280, 7296
                 SceneCenter = new Vector2(51280, 7296);
         }
 
@@ -978,10 +978,10 @@ namespace ScourgeMod.Content.NPCs.Bosses.ViscousFallout
             if (ActionTimer <= currentJumpBoundary)
                 return;
 
-            if (IsInWaringArea())
-            {
-                //rrzz 喷发逻辑
-            }
+            // if (IsInWaringArea())
+            // {
+            //     //rrzz 喷发逻辑
+            // }
 
             int farTroubleValue = 0;
 
