@@ -58,21 +58,6 @@ namespace ScourgeMod.Helper
         {
             VisibleFrameCache.Clear();
         }
-
-        public static Vector2 ApplyFlipToOrigin(
-            Vector2 origin,
-            Rectangle frame,
-            SpriteEffects effects
-        )
-        {
-            if (effects.HasFlag(SpriteEffects.FlipHorizontally))
-                origin.X = frame.Width - origin.X;
-
-            if (effects.HasFlag(SpriteEffects.FlipVertically))
-                origin.Y = frame.Height - origin.Y;
-
-            return origin;
-        }
     }
 
     public class TextureHelperSystem : ModSystem

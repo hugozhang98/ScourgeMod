@@ -9,7 +9,8 @@ using Terraria.ModLoader;
 
 namespace ScourgeMod.Helper
 {
-    public static class BattleHelper
+    //Boss锁敌
+    public static partial class BattleHelper
     {
         public static bool TryFindTarget(NPC npc, float maxDistance)
         {
@@ -65,7 +66,7 @@ namespace ScourgeMod.Helper
         }
 
         //检查能吸引NPC朝向的宠物，原版由星尘守卫触发
-        public static bool CanFaceTankPet(NPC npc, Player player, float bestPlayerScore)
+        private static bool CanFaceTankPet(NPC npc, Player player, float bestPlayerScore)
         {
             if (player.tankPet < 0 || player.npcTypeNoAggro[npc.type])
                 return false;
@@ -77,7 +78,7 @@ namespace ScourgeMod.Helper
                 && Collision.CanHit(npc.Center, 1, 1, tankPetCenter, 1, 1);
         }
 
-        public static void ApplyTarget(NPC npc, int targetIndex, int tankPetIndex)
+        private static void ApplyTarget(NPC npc, int targetIndex, int tankPetIndex)
         {
             Player target = Main.player[targetIndex];
             bool targetChanged = npc.target != targetIndex;
@@ -111,25 +112,17 @@ namespace ScourgeMod.Helper
                 npc.netUpdate = true;
         }
 
-        public static float GetVanillaTargetDistance(NPC npc, Vector2 candidateCenter)
+        private static float GetVanillaTargetDistance(NPC npc, Vector2 candidateCenter)
         {
             //沿用原版TargetClosest的横纵距离算法
             return Math.Abs(candidateCenter.X - npc.position.X + npc.width / 2)
                 + Math.Abs(candidateCenter.Y - npc.position.Y + npc.height / 2);
         }
+    }
 
-        public static void Announce(ModNPC npc, string suffix, params object[] substitutions)
-        {
-            if (Main.netMode == NetmodeID.MultiplayerClient)
-                return;
-
-            NetworkText message = NetworkText.FromKey(
-                npc.GetLocalizationKey(suffix),
-                substitutions
-            );
-            ChatHelper.BroadcastChatMessage(message, new Color(175, 75, 255));
-        }
-
+    //绘制Boss战边界
+    public static partial class BattleHelper
+    {
         /// <summary>每帧调用，在指定圆周上生成向外缩小、渐隐的粉尘。圆心和半径使用世界像素。</summary>
         /// <remarks>
         /// 自定义粉尘沿用 OnSpawn、GetAlpha 和 PreDraw，由边界接管 Update。
@@ -217,6 +210,22 @@ namespace ScourgeMod.Helper
 
                 SceneBoundaryDust.Spawn(position, outward * dustSpeed, dustId, source, fade);
             }
+        }
+    }
+
+    //Boss喊话
+    public static partial class BattleHelper
+    {
+        public static void Announce(ModNPC npc, string suffix, params object[] substitutions)
+        {
+            if (Main.netMode == NetmodeID.MultiplayerClient)
+                return;
+
+            NetworkText message = NetworkText.FromKey(
+                npc.GetLocalizationKey(suffix),
+                substitutions
+            );
+            ChatHelper.BroadcastChatMessage(message, new Color(175, 75, 255));
         }
     }
 }
