@@ -51,7 +51,7 @@ async function main() {
   }
   const args = [...launch.args, '-nosteam'];
   if (options.dryRun) {
-    console.log(JSON.stringify({ count: options.count, program: launch.program, args, cwd: launch.cwd }, null, 2));
+    console.log(JSON.stringify({ count: options.count, ...launch, args }, null, 2));
     return;
   }
 

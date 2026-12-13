@@ -19,6 +19,10 @@
 				"DYLD_LIBRARY_PATH": "$(TModLoaderNativeLibraryPath)",
 				"VK_ICD_FILENAMES": "$(TModLoaderNativeLibraryPath)/MoltenVK_icd.json"
 			}
+		},
+		"ScourgeModHotReload": {
+			"commandName": "Project",
+			"hotReloadEnabled": true
 		}
 	}
 }

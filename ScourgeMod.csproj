@@ -3,6 +3,8 @@
   <Import Project="tModLoader.local.props" Condition="Exists('tModLoader.local.props')" />
 
   <PropertyGroup>
+    <!-- C# Dev Kit's .NET 10 project-data task cannot run in the .NET 8 SDK. -->
+    <EnableProjectDataOnBuild>false</EnableProjectDataOnBuild>
     <TModLoaderTargetsPath Condition="'$(TModLoaderPath)' != ''">$(TModLoaderPath)/tMLMod.targets</TModLoaderTargetsPath>
     <TModLoaderDotNetPath Condition="$([MSBuild]::IsOSPlatform('OSX'))">$(TModLoaderPath)/dotnet/dotnet</TModLoaderDotNetPath>
     <TModLoaderDotNetPath Condition="$([MSBuild]::IsOSPlatform('Windows'))">dotnet</TModLoaderDotNetPath>

@@ -41,7 +41,10 @@ function activate(context) {
         const folder = vscode.workspace.workspaceFolders?.find((item) => canonicalPath(item.uri.fsPath) === targetPath);
         if (!folder) throw new Error('请先在当前 VS Code 窗口打开项目，再运行 yarn start client。');
         if (!vscode.workspace.isTrusted) throw new Error('请先在 VS Code 中信任此项目。');
-        const started = await vscode.debug.startDebugging(folder, 'Debug tModLoader Client');
+        const configuration = vscode.extensions.getExtension('ms-dotnettools.csdevkit')
+          ? 'Debug tModLoader Client'
+          : 'Debug tModLoader Client (coreclr)';
+        const started = await vscode.debug.startDebugging(folder, configuration);
         if (!started) throw new Error('VS Code 未启动客户端调试，请查看构建输出和调试控制台。');
         reply(callback, { ok: true });
       } catch (error) {

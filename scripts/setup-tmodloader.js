@@ -190,10 +190,23 @@ function writeVsCodeLaunchConfiguration(tModLoaderPath) {
   }
 
   const clientConfiguration = debugConfiguration(tModLoaderPath);
-  const directClientConfiguration = {
+  // Dev Kit creates the Hot Reload session for a Project profile. Keep the
+  // explicit tML host and arguments because ScourgeMod itself is a library.
+  const projectConfiguration = {
     ...clientConfiguration,
+    type: 'dotnet',
+    projectPath: '${workspaceFolder}/ScourgeMod.csproj',
+    launchConfigurationId: 'ScourgeModHotReload',
+  };
+  const directClientConfiguration = {
+    ...projectConfiguration,
     name: 'Debug tModLoader Client',
     args: [...clientConfiguration.args, '-nosteam'],
+  };
+  const basicClientConfiguration = {
+    ...clientConfiguration,
+    name: 'Debug tModLoader Client (coreclr)',
+    args: directClientConfiguration.args,
   };
   const serverConfiguration = {
     ...clientConfiguration,
@@ -208,7 +221,7 @@ function writeVsCodeLaunchConfiguration(tModLoaderPath) {
   };
   const launchArgumentsInputId = 'tModLoaderLaunchArguments';
   const chooseConfiguration = {
-    ...clientConfiguration,
+    ...projectConfiguration,
     args: '${input:' + launchArgumentsInputId + '}',
   };
   const launchArgumentsInput = {
@@ -230,7 +243,7 @@ function writeVsCodeLaunchConfiguration(tModLoaderPath) {
     ],
   };
 
-  for (const configuration of [chooseConfiguration, directClientConfiguration, serverConfiguration]) {
+  for (const configuration of [chooseConfiguration, directClientConfiguration, serverConfiguration, basicClientConfiguration]) {
     const index = launchSettings.configurations.findIndex((item) => item.name === configuration.name);
     if (index >= 0) {
       launchSettings.configurations[index] = configuration;

@@ -1,0 +1,18 @@
+{
+  "target": "fx_2_0",
+  "pixel_shader": "ps_3_0",
+  "disable_preshaders": true,
+  "source_sha256": "0679b300dfa8b9d966e1d1e9bb56d82ec690d24cfcac5d1e7f580c7edf2648f5",
+  "bytecode_sha256": "e7ef184f859584d17ec22db342cd4785a8965304ea4967f8d9bfd2cefa955fb7",
+  "techniques": [
+    "ArenaBoundary",
+    "Blood",
+    "Cyber",
+    "Lightning",
+    "Runes",
+    "Ice",
+    "Spectral",
+    "Lava",
+    "Void"
+  ]
+}

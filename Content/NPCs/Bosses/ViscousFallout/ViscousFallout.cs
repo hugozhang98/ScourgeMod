@@ -3,6 +3,7 @@ using System.IO;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using ReLogic.Utilities;
+using ScourgeMod.Content.Shaders;
 using ScourgeMod.Helper;
 using ScourgeMod.ID;
 using Terraria;
@@ -28,8 +29,11 @@ namespace ScourgeMod.Content.NPCs.Bosses.ViscousFallout
         //基础碰撞箱高度
         private const int BaseHeight = 92;
 
+        //行为-退出前置
+        private const int BeforeExiting = -1;
+
         //行为-退出
-        private const int Exiting = -1;
+        private const int Exiting = -2;
 
         //行为-等待
         private const int Waiting = 0;
@@ -88,7 +92,13 @@ namespace ScourgeMod.Content.NPCs.Bosses.ViscousFallout
         //警告距离
         private const int WarningDistance = ExitDistance - 300;
 
-        //脱战帧数
+        //战斗区域内没有有效目标时的脱战等待帧数
+        private const int ExitDelayFrameCount = 10 * 60;
+
+        //最大超出边界次数
+        private const int MaxOutOfBoundCount = 10;
+
+        //脱战动画帧数
         private const int ExitFrameCount = 60;
 
         private const int XFarBoundary = 250;
@@ -166,6 +176,15 @@ namespace ScourgeMod.Content.NPCs.Bosses.ViscousFallout
         //战斗场地中心
         private Vector2 SceneCenter { get; set; }
 
+        //区域内连续没有有效目标的帧数
+        private int NoTargetTimer { get; set; }
+
+        //超出战斗区域的次数
+        private int OutOfBoundCount { get; set; }
+
+        //是否超出战斗区域
+        private bool OutOfBoundTrigger { get; set; }
+
         //未命中玩家计时器
         public int NoHitTimer { get; private set; }
 
@@ -177,6 +196,9 @@ namespace ScourgeMod.Content.NPCs.Bosses.ViscousFallout
         {
             //使用这张贴图原有的动画帧数，确保正确切分图片
             Main.npcFrameCount[Type] = Main.npcFrameCount[NPCID.KingSlime];
+
+            //由战斗区域的计时器处理脱战
+            NPCID.Sets.DoesntDespawnToInactivityAndCountsNPCSlots[Type] = true;
         }
 
         public override void SetDefaults()
@@ -221,6 +243,47 @@ namespace ScourgeMod.Content.NPCs.Bosses.ViscousFallout
 
         public override void PostDraw(SpriteBatch spriteBatch, Vector2 screenPos, Color drawColor)
         {
+            void DrawCrown(SpriteBatch spriteBatch, Vector2 screenPos, Color drawColor)
+            {
+                //王冠使用模组独立贴图，绘制在身体前面
+                Texture2D crownTexture = ModContent.Request<Texture2D>(CrownTexture).Value;
+
+                //根据身体当前帧，调整王冠高度，使它跟随身体伸缩
+                int frameIndex = NPC.frame.Height > 0 ? NPC.frame.Y / NPC.frame.Height : 0;
+                float crownOffset = frameIndex switch
+                {
+                    0 => 2f,
+                    1 => -6f,
+                    2 => 2f,
+                    3 => 10f,
+                    4 => 2f,
+                    5 => 0f,
+                    _ => 0f,
+                };
+
+                Vector2 crownPosition = NPC.Center;
+                crownPosition.Y += NPC.gfxOffY - (70f - crownOffset) * NPC.scale;
+
+                //王冠向画面左侧移动24像素、下移8像素，并向左倾斜20度
+                crownPosition += new Vector2(-24f, 8f) * NPC.scale;
+                float crownRotation = MathHelper.ToRadians(-10f);
+                SpriteEffects effects =
+                    NPC.spriteDirection == 1 ? SpriteEffects.FlipHorizontally : SpriteEffects.None;
+
+                //与原版一致：位置随身体缩放调整，王冠本身保持固定大小
+                spriteBatch.Draw(
+                    crownTexture,
+                    crownPosition - screenPos,
+                    null,
+                    Color.White,
+                    crownRotation,
+                    crownTexture.Size() / 2f,
+                    1f,
+                    effects,
+                    0f
+                );
+            }
+
             DrawCrown(spriteBatch, screenPos, drawColor);
         }
 
@@ -251,13 +314,13 @@ namespace ScourgeMod.Content.NPCs.Bosses.ViscousFallout
             if (IsSilent())
                 return;
 
-            if (Action != Exiting && !BattleHelper.TryFindTarget(NPC, SceneCenter, ExitDistance))
-            {
-                SetAction(Exiting);
-            }
+            TryExit();
 
             switch (Action)
             {
+                case BeforeExiting:
+                    OnBeforeExitAction();
+                    break;
                 case Exiting:
                     OnExitAction();
                     break;
@@ -324,47 +387,6 @@ namespace ScourgeMod.Content.NPCs.Bosses.ViscousFallout
             Phase = phase;
             PhaseTimer = 0;
             NPC.netUpdate = true;
-        }
-
-        private void DrawCrown(SpriteBatch spriteBatch, Vector2 screenPos, Color drawColor)
-        {
-            //王冠使用模组独立贴图，绘制在身体前面
-            Texture2D crownTexture = ModContent.Request<Texture2D>(CrownTexture).Value;
-
-            //根据身体当前帧，调整王冠高度，使它跟随身体伸缩
-            int frameIndex = NPC.frame.Height > 0 ? NPC.frame.Y / NPC.frame.Height : 0;
-            float crownOffset = frameIndex switch
-            {
-                0 => 2f,
-                1 => -6f,
-                2 => 2f,
-                3 => 10f,
-                4 => 2f,
-                5 => 0f,
-                _ => 0f,
-            };
-
-            Vector2 crownPosition = NPC.Center;
-            crownPosition.Y += NPC.gfxOffY - (70f - crownOffset) * NPC.scale;
-
-            //王冠向画面左侧移动24像素、下移8像素，并向左倾斜20度
-            crownPosition += new Vector2(-24f, 8f) * NPC.scale;
-            float crownRotation = MathHelper.ToRadians(-10f);
-            SpriteEffects effects =
-                NPC.spriteDirection == 1 ? SpriteEffects.FlipHorizontally : SpriteEffects.None;
-
-            //与原版一致：位置随身体缩放调整，王冠本身保持固定大小
-            spriteBatch.Draw(
-                crownTexture,
-                crownPosition - screenPos,
-                null,
-                Color.White,
-                crownRotation,
-                crownTexture.Size() / 2f,
-                1f,
-                effects,
-                0f
-            );
         }
 
         public void ResetNoHitTimer()
@@ -531,7 +553,12 @@ namespace ScourgeMod.Content.NPCs.Bosses.ViscousFallout
                     BlinkRecoveryAnimation();
                 }
             }
-            else if (Action == Exiting)
+            else
+            {
+                ReStoreBlinkAnimation();
+            }
+
+            if (Action == Exiting)
             {
                 NPC.dontTakeDamage = true;
 
@@ -540,22 +567,10 @@ namespace ScourgeMod.Content.NPCs.Bosses.ViscousFallout
                     ExitAnimation();
                 }
             }
-
-            if (Action != Blinking)
-                ReStoreBlinkAnimation();
-
-            if (Action != Exiting)
-                BattleHelper.SpawnSceneBoundaryDust(
-                    center: SceneCenter,
-                    radius: ExitDistance,
-                    dustId: DustID.Blood,
-                    initialScale: 1.5f,
-                    initialOpacity: 1f,
-                    layerAngleOffsetDegrees: 0f,
-                    outwardLayerCount: 5,
-                    layerInterval: 15,
-                    dustSpacing: 25f
-                );
+            else
+            {
+                ArenaBoundary.Show(SceneCenter, ExitDistance, Color.Red);
+            }
         }
 
         private void AdjustScale(float animationScale = 1f)
@@ -606,11 +621,11 @@ namespace ScourgeMod.Content.NPCs.Bosses.ViscousFallout
             else
             {
                 //正在反向移动，先逐渐减速
-                NPC.velocity.X *= 0.93f;
+                NPC.velocity.X *= 0.99f;
             }
         }
 
-        private Vector2 GetJumpVector()
+        private Vector2 GetJumpVector(int type = 0)
         {
             /*
                 【普通跳】
@@ -692,62 +707,80 @@ namespace ScourgeMod.Content.NPCs.Bosses.ViscousFallout
             */
             Vector2 jumpVectorIV = new Vector2(4.3f, 5);
 
-            float jumpWeight = 3;
-            float jumpWeightII = 1;
-            float jumpWeightIII = 1;
-            float jumpWeightIV = 1;
+            Vector2 vectorResult;
 
-            Player target = Main.player[NPC.target];
-
-            //每个轴取两碰撞箱相邻边的间距，接触或重叠时为 0
-            int xDistance = GetHitBoxDistanceX();
-            int yDistance = GetHitBoxDistanceY();
-
-            float distance = Vector2.Distance(target.Center, NPC.Center);
-
-            bool isLongJump = xDistance > XFarBoundary;
-            bool isHighJump = yDistance > YFarBoundary;
-            bool isSmallJump = distance < XNearBoundary && !isLongJump && !isHighJump;
-
-            //远距离特化平跳，并排除小跳
-            if (isLongJump)
+            if (type != 0)
             {
-                jumpWeight = 1f;
-                jumpWeightII = 3f;
-                jumpWeightIII = 0f;
-                jumpWeightIV = 0f;
+                vectorResult = type switch
+                {
+                    1 => jumpVector,
+                    2 => jumpVectorII,
+                    3 => jumpVectorIII,
+                    4 => jumpVectorIV,
+                    _ => Vector2.Zero,
+                };
+            }
+            else
+            {
+                float jumpWeight = 3;
+                float jumpWeightII = 1;
+                float jumpWeightIII = 1;
+                float jumpWeightIV = 1;
+
+                Player target = Main.player[NPC.target];
+
+                //每个轴取两碰撞箱相邻边的间距，接触或重叠时为 0
+                int xDistance = GetHitBoxDistanceX();
+                int yDistance = GetHitBoxDistanceY();
+
+                float distance = Vector2.Distance(target.Center, NPC.Center);
+
+                bool isLongJump = xDistance > XFarBoundary;
+                bool isHighJump = yDistance > YFarBoundary;
+                bool isSmallJump = distance < XNearBoundary && !isLongJump && !isHighJump;
+
+                //远距离特化平跳，并排除小跳
+                if (isLongJump)
+                {
+                    jumpWeight = 1f;
+                    jumpWeightII = 3f;
+                    jumpWeightIII = 0f;
+                    jumpWeightIV = 0f;
+                }
+
+                //高处特化高跳，可与远距离同时触发
+                if (isHighJump)
+                {
+                    jumpWeight = 1f;
+                    jumpWeightII = 0f;
+                    jumpWeightIII = 6f;
+                    jumpWeightIV = 0f;
+                }
+
+                //近距离特化小跳，并排除平跳和高跳
+                if (isSmallJump)
+                {
+                    jumpWeight = 1f;
+                    jumpWeightII = 0f;
+                    jumpWeightIII = 1f;
+                    jumpWeightIV = 2f;
+                }
+
+                WeightedRandom<Vector2> jumpRandom = new WeightedRandom<Vector2>(Main.rand);
+                jumpRandom.Add(jumpVector, jumpWeight);
+                jumpRandom.Add(jumpVectorII, jumpWeightII);
+                jumpRandom.Add(jumpVectorIII, jumpWeightIII);
+                jumpRandom.Add(jumpVectorIV, jumpWeightIV);
+
+                vectorResult = jumpRandom.Get();
             }
 
-            //高处特化高跳，可与远距离同时触发
-            if (isHighJump)
-            {
-                jumpWeight = 1f;
-                jumpWeightII = 0f;
-                jumpWeightIII = 6f;
-                jumpWeightIV = 0f;
-            }
-
-            //近距离特化小跳，并排除平跳和高跳
-            if (isSmallJump)
-            {
-                jumpWeight = 1f;
-                jumpWeightII = 0f;
-                jumpWeightIII = 1f;
-                jumpWeightIV = 2f;
-            }
-
-            WeightedRandom<Vector2> jumpRandom = new WeightedRandom<Vector2>(Main.rand);
-            jumpRandom.Add(jumpVector, jumpWeight);
-            jumpRandom.Add(jumpVectorII, jumpWeightII);
-            jumpRandom.Add(jumpVectorIII, jumpWeightIII);
-            jumpRandom.Add(jumpVectorIV, jumpWeightIV);
-
-            return jumpRandom.Get();
+            return vectorResult;
         }
 
-        private void Jump(Vector2 jumpVector)
+        private void Jump(Vector2 jumpVector, float direction)
         {
-            NPC.velocity.X = jumpVector.X * NPC.direction;
+            NPC.velocity.X = jumpVector.X * direction;
             NPC.velocity.Y = -jumpVector.Y;
             NPC.netUpdate = true;
         }
@@ -954,10 +987,46 @@ namespace ScourgeMod.Content.NPCs.Bosses.ViscousFallout
             return Vector2.Distance(SceneCenter, target.Center) >= WarningDistance;
         }
 
+        private void TryExit()
+        {
+            if (Action != Exiting)
+            {
+                if (BattleHelper.TryFindTarget(NPC, SceneCenter, ExitDistance))
+                {
+                    OutOfBoundTrigger = false;
+                    NoTargetTimer = 0;
+                }
+                else
+                {
+                    if (OutOfBoundTrigger)
+                    {
+                        OutOfBoundTrigger = true;
+                        OutOfBoundCount++;
+
+                        SetAction(BeforeExiting);
+
+                        BattleHelper.Announce(
+                            this,
+                            "ExitAnnouncement",
+                            DisplayName.ToNetworkText()
+                        );
+                    }
+
+                    if (
+                        ++NoTargetTimer >= ExitDelayFrameCount
+                        || OutOfBoundCount > MaxOutOfBoundCount
+                    )
+                    {
+                        SetAction(Exiting);
+                    }
+                }
+            }
+        }
+
         private void OnWaitAction()
         {
-            int jumpBoundaryI = 90;
-            int jumpBoundaryII = 30;
+            int waitBoundaryI = 90;
+            int waitBoundaryII = 30;
             int cantStopBoundary = 600;
             int noHitBoundary = 300;
 
@@ -973,9 +1042,9 @@ namespace ScourgeMod.Content.NPCs.Bosses.ViscousFallout
             }
 
             //半血以后狂暴，加快跳跃速度
-            int currentJumpBoundary = IsHalfHealth ? jumpBoundaryII : jumpBoundaryI;
+            int currentWaitBoundary = IsHalfHealth ? waitBoundaryII : waitBoundaryI;
 
-            if (ActionTimer <= currentJumpBoundary)
+            if (ActionTimer <= currentWaitBoundary)
                 return;
 
             // if (IsInWaringArea())
@@ -1050,7 +1119,10 @@ namespace ScourgeMod.Content.NPCs.Bosses.ViscousFallout
                 return;
             }
 
-            Jump(GetJumpVector());
+            Vector2 jumpVector = GetJumpVector();
+            float jumpDirection = NPC.direction;
+
+            Jump(jumpVector, jumpDirection);
             SetAction(Waiting);
         }
 
@@ -1100,6 +1172,8 @@ namespace ScourgeMod.Content.NPCs.Bosses.ViscousFallout
             Blink(BlinkBottom);
             SetPhase(BlinkRecoveryPhase);
         }
+
+        private void OnBeforeExitAction() { }
 
         private void OnExitAction()
         {

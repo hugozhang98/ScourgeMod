@@ -79,7 +79,14 @@ async function main() {
 
   if (mode === 'client') {
     if (options.dryRun) {
-      console.log(JSON.stringify({ mode, debugger: 'VS Code / coreclr', configuration: 'Debug tModLoader Client', ...launch, args: [...launch.args, '-nosteam'] }, null, 2));
+      console.log(JSON.stringify({
+        mode,
+        debugger: 'VS Code',
+        configuration: 'Debug tModLoader Client',
+        fallbackConfiguration: 'Debug tModLoader Client (coreclr)',
+        ...launch,
+        args: [...launch.args, '-nosteam'],
+      }, null, 2));
       return;
     }
     await run(process.execPath, [path.join(__dirname, 'setup-tmodloader.js')]);
